@@ -171,6 +171,15 @@ class TestLogin:
                 with pytest.raises(TibberAuthError):
                     await client.login()
 
+    async def test_server_error_raises_api_error(self):
+        """A 5xx from the login endpoint is transient, not a credentials problem."""
+        async with aiohttp.ClientSession() as session:
+            client = TibberAppClient(session, "u@test.com", "pass")
+            with aioresponses() as m:
+                m.post(LOGIN_URL, status=500)
+                with pytest.raises(TibberApiError, match="HTTP 500"):
+                    await client.login()
+
     async def test_missing_token_in_response_raises_auth_error(self):
         async with aiohttp.ClientSession() as session:
             client = TibberAppClient(session, "u@test.com", "pass")
@@ -253,6 +262,16 @@ class TestGqlHttpErrors:
                 m.post(LOGIN_URL, payload={"token": "new_tok"})
                 m.post(GQL_URL, status=401)
                 with pytest.raises(TibberAuthError):
+                    await client.gql("{ ok }")
+
+    async def test_http_401_relogin_server_error_raises_api_error(self):
+        """An expired token plus a 5xx from login is retried later, not reauth."""
+        async with aiohttp.ClientSession() as session:
+            client = TibberAppClient(session, "u@test.com", "pass", token="old")
+            with aioresponses() as m:
+                m.post(GQL_URL, status=401)
+                m.post(LOGIN_URL, status=500)
+                with pytest.raises(TibberApiError, match="HTTP 500"):
                     await client.gql("{ ok }")
 
     async def test_http_429_retries_then_raises(self):

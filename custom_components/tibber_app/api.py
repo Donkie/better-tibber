@@ -131,7 +131,10 @@ class TibberAppClient:
                     resp.raise_for_status()
                     data = await resp.json()
             except aiohttp.ClientResponseError as err:
-                raise TibberAuthError(f"Login failed: {err.status}") from err
+                # Only 401/403 above mean bad credentials. Anything else (e.g. a
+                # 500 from Tibber) is transient and must not trigger reauth,
+                # which would stop polling until the entry is reloaded.
+                raise TibberApiError(f"Login failed: HTTP {err.status}") from err
             except (aiohttp.ClientError, TimeoutError) as err:
                 raise TibberApiError(
                     f"Login request failed: {str(err) or type(err).__name__}"
