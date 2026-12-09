@@ -14,6 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # release notes need the previous tag and its commits
 
       # HACS installs the files from the tagged tree, so manifest.json is what
       # Home Assistant ends up reporting as the installed version. Refuse to
@@ -33,7 +35,12 @@ jobs:
           cd custom_components/tibber_app
           zip -r "${GITHUB_WORKSPACE}/tibber_app.zip" . -x '*__pycache__*'
 
+      # generate_release_notes only lists merged PRs, which leaves direct commits
+      # out; HACS shows this body as the changelog in Home Assistant.
+      - name: Write release notes
+        run: .github/scripts/release_notes.sh "${GITHUB_REF_NAME}" > release_notes.md
+
       - uses: softprops/action-gh-release@v2
         with:
-          generate_release_notes: true
+          body_path: release_notes.md
           files: tibber_app.zip
