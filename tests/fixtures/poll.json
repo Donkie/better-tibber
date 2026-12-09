@@ -52,6 +52,7 @@
       },
       "peakControlData": {
         "isActive": false,
+        "isAlarmActive": true,
         "hasRealTimeDevice": true,
         "consumptionLimit": 5.0,
         "lowerBound": 2.0,

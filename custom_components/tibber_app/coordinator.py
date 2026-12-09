@@ -620,6 +620,12 @@ class TibberDataUpdateCoordinator(DataUpdateCoordinator[TibberData]):
         )
         await self.async_request_refresh()
 
+    async def async_set_peak_alarm(self, home_id: str, is_active: bool) -> None:
+        await self.client.gql(
+            queries.SET_PEAK_ALARM, {"homeId": home_id, "isActive": is_active}
+        )
+        await self.async_request_refresh()
+
     async def async_set_battery_mode(
         self, home_id: str, device_id: str, mode: str
     ) -> None:

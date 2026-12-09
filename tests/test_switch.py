@@ -33,17 +33,13 @@ def no_smart_charging_poll_data(poll_data: dict) -> dict:
 class TestSmartChargingSwitch:
     async def test_reads_enabled_from_user_settings(self, hass, setup_integration):
         """Smart charging switch is ON when userSettings reports 'true'."""
-        entity_id = _entity_id(
-            hass, setup_integration, "switch", "ev-1_smart_charging"
-        )
+        entity_id = _entity_id(hass, setup_integration, "switch", "ev-1_smart_charging")
         state = hass.states.get(entity_id)
         assert state.state == "on"
 
     async def test_turn_off_calls_set_vehicle_setting(self, hass, setup_integration):
         """Turning off smart charging calls setVehicleSettings with value=False."""
-        entity_id = _entity_id(
-            hass, setup_integration, "switch", "ev-1_smart_charging"
-        )
+        entity_id = _entity_id(hass, setup_integration, "switch", "ev-1_smart_charging")
         coordinator = setup_integration.runtime_data.coordinator
         coordinator.async_request_refresh = AsyncMock()
 
@@ -66,9 +62,7 @@ class TestSmartChargingSwitch:
         self, hass, connected_vehicle_poll_data, setup_integration
     ):
         """A connected vehicle is written via its "online." setting key (issue #1)."""
-        entity_id = _entity_id(
-            hass, setup_integration, "switch", "ev-1_smart_charging"
-        )
+        entity_id = _entity_id(hass, setup_integration, "switch", "ev-1_smart_charging")
         assert hass.states.get(entity_id).state == "on"
 
         coordinator = setup_integration.runtime_data.coordinator
@@ -116,17 +110,13 @@ class TestChargerSwitches:
 class TestAwayModeSwitch:
     async def test_initial_state_is_off(self, hass, setup_integration):
         """Away mode starts as OFF (optimistic, no server read-back)."""
-        entity_id = _entity_id(
-            hass, setup_integration, "switch", "home-1_away_mode"
-        )
+        entity_id = _entity_id(hass, setup_integration, "switch", "home-1_away_mode")
         state = hass.states.get(entity_id)
         assert state.state == "off"
 
     async def test_turn_on_sets_optimistic_state(self, hass, setup_integration):
         """Turning away mode ON immediately reflects as 'on' (assumed_state)."""
-        entity_id = _entity_id(
-            hass, setup_integration, "switch", "home-1_away_mode"
-        )
+        entity_id = _entity_id(hass, setup_integration, "switch", "home-1_away_mode")
         coordinator = setup_integration.runtime_data.coordinator
         coordinator.async_request_refresh = AsyncMock()
 
@@ -142,8 +132,24 @@ class TestAwayModeSwitch:
 class TestPeakControlSwitch:
     async def test_initial_state_is_off(self, hass, setup_integration):
         """Peak control switch reflects peakControlData.isActive=false."""
-        entity_id = _entity_id(
-            hass, setup_integration, "switch", "home-1_peak_control"
-        )
+        entity_id = _entity_id(hass, setup_integration, "switch", "home-1_peak_control")
         state = hass.states.get(entity_id)
         assert state.state == "off"
+
+
+class TestPeakAlarmSwitch:
+    async def test_reflects_alarm_and_turns_off(self, hass, setup_integration):
+        """Peak alarm follows isAlarmActive and writes setPeakAlarm."""
+        coordinator = setup_integration.runtime_data.coordinator
+        coordinator.async_request_refresh = AsyncMock()
+        entity_id = _entity_id(hass, setup_integration, "switch", "home-1_peak_alarm")
+        assert hass.states.get(entity_id).state == "on"
+
+        gql = AsyncMock(return_value={})
+        with patch.object(coordinator.client, "gql", new=gql):
+            await hass.services.async_call(
+                "switch", "turn_off", {"entity_id": entity_id}, blocking=True
+            )
+        query, variables = gql.call_args.args
+        assert "setPeakAlarm" in query
+        assert variables == {"homeId": "home-1", "isActive": False}

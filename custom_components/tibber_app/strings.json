@@ -121,7 +121,8 @@
       "load_balancing": { "name": "Fuse load balancing" },
       "smart_charging": { "name": "Smart charging" },
       "away_mode": { "name": "Away mode" },
-      "peak_control": { "name": "Peak control" }
+      "peak_control": { "name": "Peak control" },
+      "peak_alarm": { "name": "Peak alarm" }
     },
     "button": {
       "refresh": { "name": "Refresh" },

@@ -67,7 +67,7 @@ WEATHER_FIELDS = """
 
 PEAK_CONTROL_FIELDS = """
   peakControlData {
-    isActive hasRealTimeDevice consumptionLimit
+    isActive isAlarmActive hasRealTimeDevice consumptionLimit
     lowerBound upperBound incrementSize recommendedValue
   }
 """
@@ -209,6 +209,12 @@ mutation($homeId: String!, $enabled: Boolean!, $from: String!, $to: String!) {
 SET_PEAK_CONTROL = """
 mutation($homeId: String!, $isActive: Boolean!, $consumptionLimit: Float!) {
   me { home(id: $homeId) { setPeakControl(isActive: $isActive, consumptionLimit: $consumptionLimit) } }
+}
+"""
+
+SET_PEAK_ALARM = """
+mutation($homeId: String!, $isActive: Boolean!) {
+  me { home(id: $homeId) { setPeakAlarm(isActive: $isActive) } }
 }
 """
 

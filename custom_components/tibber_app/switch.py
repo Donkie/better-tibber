@@ -58,6 +58,7 @@ async def async_setup_entry(
         entities.append(TibberAwayModeSwitch(coordinator, home_id))
         if home_id in coordinator.peak_control_homes:
             entities.append(TibberPeakControlSwitch(coordinator, home_id))
+            entities.append(TibberPeakAlarmSwitch(coordinator, home_id))
 
     async_add_entities(entities)
 
@@ -209,3 +210,19 @@ class TibberPeakControlSwitch(TibberHomeEntity, SwitchEntity):
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self._set(False)
+
+
+class TibberPeakAlarmSwitch(TibberPeakControlSwitch):
+    """Notify (in the Tibber app) when consumption nears the peak limit."""
+
+    _attr_translation_key = "peak_alarm"
+
+    def __init__(self, coordinator: TibberDataUpdateCoordinator, home_id: str) -> None:
+        TibberHomeEntity.__init__(self, coordinator, home_id, "peak_alarm")
+
+    @property
+    def is_on(self) -> bool | None:
+        return self._peak.get("isAlarmActive")
+
+    async def _set(self, active: bool) -> None:
+        await self.coordinator.async_set_peak_alarm(self._home_id, active)
