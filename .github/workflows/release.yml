@@ -13,7 +13,7 @@ jobs:
     name: Publish release
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0  # release notes need the previous tag and its commits
 
@@ -40,7 +40,7 @@ jobs:
       - name: Write release notes
         run: .github/scripts/release_notes.sh "${GITHUB_REF_NAME}" > release_notes.md
 
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           body_path: release_notes.md
           files: tibber_app.zip
