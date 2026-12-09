@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import time as dt_time
 from unittest.mock import AsyncMock, patch
 
+import pytest
 from homeassistant.helpers import entity_registry as er
 
 from custom_components.tibber_app.const import DOMAIN
@@ -183,17 +184,13 @@ class TestPreferredVehicleSelect:
     async def test_current_option_is_preferred_vehicle(self, hass, setup_integration):
         """Preferred vehicle name is the current option."""
         state = hass.states.get(
-            _eid(
-                hass, setup_integration, "select", "charger-1_preferred_vehicle"
-            )
+            _eid(hass, setup_integration, "select", "charger-1_preferred_vehicle")
         )
         assert state.state == "My Car"
 
     async def test_options_include_auto_and_vehicles(self, hass, setup_integration):
         state = hass.states.get(
-            _eid(
-                hass, setup_integration, "select", "charger-1_preferred_vehicle"
-            )
+            _eid(hass, setup_integration, "select", "charger-1_preferred_vehicle")
         )
         options = state.attributes["options"]
         assert "Auto" in options
@@ -227,6 +224,81 @@ class TestPreferredVehicleSelect:
         assert setting["key"] == "preferredVehicleId"
         assert setting["value"] == "00000000-0000-0000-0000-000000000000"
 
+    @pytest.mark.parametrize(
+        ("status", "key"),
+        [
+            ("not_charging", "selectPreferredVehicle"),
+            ("charging", "selectPreferredVehicle"),
+            ("disconnected", "preferredVehicleId"),
+        ],
+    )
+    async def test_select_vehicle_key_depends_on_plug(
+        self, hass, setup_integration, status, key
+    ):
+        """A plugged-in car is switched via selectPreferredVehicle, like the app."""
+        coordinator = setup_integration.runtime_data.coordinator
+        coordinator.async_request_refresh = AsyncMock()
+        coordinator.data.chargers["charger-1"]["chargingStatus"] = status
+
+        mutation_mock = AsyncMock(return_value={})
+        with patch.object(coordinator.client, "gql", new=mutation_mock):
+            await hass.services.async_call(
+                "select",
+                "select_option",
+                {
+                    "entity_id": _eid(
+                        hass,
+                        setup_integration,
+                        "select",
+                        "charger-1_preferred_vehicle",
+                    ),
+                    "option": "My Car",
+                },
+                blocking=True,
+            )
+
+        setting = mutation_mock.call_args.args[1]["settings"][0]
+        assert setting == {"key": key, "value": "ev-1"}
+
+    async def test_shows_requested_car_while_switching(self, hass, setup_integration):
+        """Mid-switch the API reports no preferred car; keep showing the pick."""
+        coordinator = setup_integration.runtime_data.coordinator
+        coordinator.async_request_refresh = AsyncMock()
+        charger = coordinator.data.chargers["charger-1"]
+        charger["vehicles"] = [
+            {"id": "ev-1", "name": "My Car", "isPreferred": True},
+            {"id": "ev-2", "name": "Other Car", "isPreferred": False},
+        ]
+        eid = _eid(hass, setup_integration, "select", "charger-1_preferred_vehicle")
+        coordinator.async_update_listeners()
+
+        with patch.object(coordinator.client, "gql", new=AsyncMock(return_value={})):
+            await hass.services.async_call(
+                "select",
+                "select_option",
+                {"entity_id": eid, "option": "Other Car"},
+                blocking=True,
+            )
+        # Tibber mid-switch: nothing preferred yet.
+        charger["vehicles"][0]["isPreferred"] = False
+        coordinator.async_update_listeners()
+        state = hass.states.get(eid)
+        assert state.state == "Other Car"
+        assert state.attributes["switching"] is True
+
+        # Switch lands.
+        charger["vehicles"][1]["isPreferred"] = True
+        coordinator.async_update_listeners()
+        state = hass.states.get(eid)
+        assert state.state == "Other Car"
+        assert state.attributes["switching"] is False
+
+        # Later changes from the app are followed again.
+        charger["vehicles"][1]["isPreferred"] = False
+        charger["vehicles"][0]["isPreferred"] = True
+        coordinator.async_update_listeners()
+        assert hass.states.get(eid).state == "My Car"
+
 
 # ---------------------------------------------------------------------------
 # time
@@ -252,9 +324,7 @@ class TestDepartureTimeEntities:
         assert state is not None
         assert state.state == "07:00:00"
 
-    async def test_all_seven_weekday_entities_created(
-        self, hass, setup_integration
-    ):
+    async def test_all_seven_weekday_entities_created(self, hass, setup_integration):
         """One time entity exists per weekday for the vehicle."""
         reg = er.async_get(hass)
         weekdays = (
@@ -445,11 +515,7 @@ class TestRefreshButton:
         await hass.services.async_call(
             "button",
             "press",
-            {
-                "entity_id": _eid(
-                    hass, setup_integration, "button", "home-1_refresh"
-                )
-            },
+            {"entity_id": _eid(hass, setup_integration, "button", "home-1_refresh")},
             blocking=True,
         )
 
@@ -460,9 +526,7 @@ class TestClearAllDepartureTimesButton:
     async def test_button_exists_for_vehicle_with_schedule(
         self, hass, setup_integration
     ):
-        eid = _eid(
-            hass, setup_integration, "button", "ev-1_clear_all_departure_times"
-        )
+        eid = _eid(hass, setup_integration, "button", "ev-1_clear_all_departure_times")
         assert hass.states.get(eid) is not None
 
     async def test_press_clears_only_scheduled_days_as_separate_nulls(
