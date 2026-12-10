@@ -103,7 +103,12 @@ VEHICLE_ACTIONS = (
 
 
 class TibberVehicleActionButton(TibberEntity, ButtonEntity):
-    """Send a vehicle action, available only while Tibber offers it."""
+    """Send a vehicle action; pressing it while Tibber isn't offering it raises.
+
+    Deliberately always available: the offer comes and goes with every plug-in
+    and charge, and tying availability to it flooded the logbook with
+    unavailable/unknown flips.
+    """
 
     def __init__(
         self,
@@ -126,10 +131,6 @@ class TibberVehicleActionButton(TibberEntity, ButtonEntity):
             ),
             None,
         )
-
-    @property
-    def available(self) -> bool:
-        return super().available and self._action() is not None
 
     async def async_press(self) -> None:
         if (action := self._action()) is None:

@@ -134,15 +134,19 @@ def charge_now_poll_data(poll_data):
 
 
 class TestChargeNowButton:
-    async def test_unavailable_without_offer(self, hass, setup_integration):
-        eid = _eid(hass, setup_integration, "button", "ev-1_charge_now")
-        assert hass.states.get(eid).state == "unavailable"
+    async def test_available_without_offer(self, hass, setup_integration):
+        """Availability doesn't follow the offer, so it doesn't spam the logbook."""
+        button = hass.data["entity_components"]["button"].get_entity(
+            _eid(hass, setup_integration, "button", "ev-1_charge_now")
+        )
+        assert hass.states.get(button.entity_id).state != "unavailable"
+        with pytest.raises(HomeAssistantError):
+            await button.async_press()
 
     async def test_press_sends_action(
         self, hass, charge_now_poll_data, setup_integration
     ):
         eid = _eid(hass, setup_integration, "button", "ev-1_charge_now")
-        assert hass.states.get(eid).state != "unavailable"
 
         coordinator = setup_integration.runtime_data.coordinator
         coordinator.async_request_refresh = AsyncMock()
@@ -159,7 +163,7 @@ class TestChargeNowButton:
     async def test_resume_offered_while_suspended(
         self, hass, charge_now_poll_data, setup_integration
     ):
-        """Only the offered action's button is available."""
+        """Only the offered action's button can be pressed."""
         resume = "grpc.vehicle.enableSmartCharging:vehicle:other"
         coordinator = setup_integration.runtime_data.coordinator
         coordinator.data.vehicles["ev-1"]["actionButtons"] = [
@@ -168,10 +172,16 @@ class TestChargeNowButton:
         coordinator.async_update_listeners()
         await hass.async_block_till_done()
 
-        charge = _eid(hass, setup_integration, "button", "ev-1_charge_now")
-        eid = _eid(hass, setup_integration, "button", "ev-1_resume_smart_charging")
-        assert hass.states.get(charge).state == "unavailable"
-        assert hass.states.get(eid).state != "unavailable"
+        buttons = hass.data["entity_components"]["button"]
+        charge = buttons.get_entity(
+            _eid(hass, setup_integration, "button", "ev-1_charge_now")
+        )
+        resume_button = buttons.get_entity(
+            _eid(hass, setup_integration, "button", "ev-1_resume_smart_charging")
+        )
+        assert resume_button._action() == resume
+        with pytest.raises(HomeAssistantError):
+            await charge.async_press()
 
     async def test_disabled_offer_is_ignored(
         self, hass, charge_now_poll_data, setup_integration
