@@ -203,3 +203,34 @@ class TestRun:
             await manager._run("p1", _QUERY, _FIELD, lambda *_: None)
 
         sleep_mock.assert_not_called()
+
+
+class TestStall:
+    async def test_silent_socket_reconnects(self, hass):
+        """A feed that stops sending frames but never closes is dropped."""
+        manager, coordinator = _manager(hass)
+        calls = 0
+        closed = []
+        received: list = []
+
+        async def stalling(query, variables=None, stop=None):
+            nonlocal calls
+            calls += 1
+            try:
+                if calls == 1:
+                    yield {_FIELD: {"power": 1}}
+                    await asyncio.Event().wait()  # socket open, no frames
+                yield {_FIELD: {"power": 2}}
+                stop.set()
+            finally:
+                closed.append(calls)
+
+        coordinator.client.subscribe = stalling
+
+        with patch(_SLEEP, new=AsyncMock()):
+            await manager._run(
+                "p1", _QUERY, _FIELD, lambda _, d: received.append(d), 0.05
+            )
+
+        assert received == [{"power": 1}, {"power": 2}]
+        assert closed == [1, 2]  # the stalled socket was closed, not leaked
