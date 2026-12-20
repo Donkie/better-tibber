@@ -4,7 +4,8 @@
 set -euo pipefail
 tag="$1"
 repo="${GITHUB_REPOSITORY:-Donkie/better-tibber}"
-prev=$(git describe --tags --abbrev=0 "${tag}^" 2>/dev/null || true)
+# Diff against the last stable tag, so a final release lists what its betas did.
+prev=$(git describe --tags --abbrev=0 --exclude='*b*' --exclude='*rc*' "${tag}^" 2>/dev/null || true)
 range="${prev:+$prev..}$tag"
 
 summary=$(git log -1 --format=%b "$tag")

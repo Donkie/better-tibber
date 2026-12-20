@@ -44,3 +44,6 @@ jobs:
         with:
           body_path: release_notes.md
           files: tibber_app.zip
+          # v1.2.3b0 / v1.2.3rc1 tags are betas: Home Assistant only offers them
+          # to users who opt into pre-releases for this repository.
+          prerelease: ${{ contains(github.ref_name, 'b') || contains(github.ref_name, 'rc') }}
