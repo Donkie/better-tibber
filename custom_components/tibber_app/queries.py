@@ -31,7 +31,7 @@ VEHICLE_FIELDS = """
   charging {
     summary { energyConsumed total }
     targetedStateOfCharge targetedDepartureTime currency
-    days { periods { startAt stopAt fromStateOfCharge toStateOfCharge energy cost gridReward } }
+    days { periods { type startAt stopAt fromStateOfCharge toStateOfCharge energy cost gridReward } }
   }
   userSettings { key value }
   actionButtons { enabled action }

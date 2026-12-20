@@ -98,18 +98,31 @@ def _device_block(prefix: str, gql_field: str, device_id: str, fields: str) -> s
     return f'{_alias(prefix, device_id)}: {gql_field}(id: "{device_id}") {{{fields}}}'
 
 
+def _is_idle_period(period_type: str) -> bool:
+    """Whether a plan period type means the car isn't charging.
+
+    From the app's ``VehicleChargingPeriodType`` enum; unknown types count as
+    charging, matching how every period was treated before types were read.
+    """
+    return period_type in ("grid_reward_paused", "no_activity") or (
+        period_type.startswith("blocked_reason_")
+    )
+
+
 def charging_windows(vehicle: dict[str, Any], now: datetime) -> list[dict[str, Any]]:
     """The vehicle's smart-charging plan as windows that haven't ended yet.
 
     The app lists the plan per day as charge periods (``charging.days[].periods``,
     null or empty when there's no plan). The backend splits one charge at
     quarter-hour price boundaries, so back-to-back periods are merged into a
-    single window. Periods are filtered by time rather than ``type``: only
-    "pending" (planned) and the finished types have been seen.
+    single window. Periods the car isn't charging in (Grid Rewards pauses,
+    blocked or idle stretches) are skipped by ``type``.
     """
     periods = []
     for day in (vehicle.get("charging") or {}).get("days") or []:
         for period in day.get("periods") or []:
+            if _is_idle_period(period.get("type") or ""):
+                continue
             start = dt_util.parse_datetime(period.get("startAt") or "")
             end = dt_util.parse_datetime(period.get("stopAt") or "")
             if start and end and end > now:

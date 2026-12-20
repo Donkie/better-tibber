@@ -53,6 +53,20 @@ class TestChargingWindows:
         assert windows[0]["to_soc"] == 91
         assert windows[0]["energy"] == pytest.approx(1.9)
 
+    def test_skips_grid_reward_pause(self):
+        # Issue #18: a pause overlapping the next charge must neither count as
+        # charging nor get merged into it.
+        now = self.NOW
+        pause = _period(now - timedelta(minutes=10), 30, 70, 70, 0)
+        pause["type"] = "grid_reward_paused"
+        charge = _period(now + timedelta(minutes=19), 120, 70, 90, 11.7)
+        charge["type"] = "planned"
+        windows = charging_windows(_vehicle([pause, charge]), now)
+
+        assert [(w["start"], w["energy"]) for w in windows] == [
+            (now + timedelta(minutes=19), 11.7)
+        ]
+
     def test_no_plan(self):
         # Unplugged vehicles report periods: null; empty days report [].
         assert charging_windows(_vehicle(None, []), self.NOW) == []
