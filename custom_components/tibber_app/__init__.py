@@ -8,6 +8,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import TibberAppClient
@@ -73,15 +74,30 @@ async def async_setup_entry(hass: HomeAssistant, entry: TibberConfigEntry) -> bo
             model="Home",
         )
 
+    # Skip Pulses whose live entities are all disabled: an open feed makes the
+    # Pulse report faster for every subscriber, the official integration
+    # included (#19). Enabling an entity reloads the entry, which re-checks.
+    entities = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+    pulse_ids = [
+        d.id
+        for d in coordinator.devices_of_type(GIZMO_REAL_TIME_METER)
+        if _any_enabled(entities, f"{entry.entry_id}_{d.id}_")
+    ]
     live = LiveMeterManager(coordinator)
     live.start(
-        [d.id for d in coordinator.devices_of_type(GIZMO_REAL_TIME_METER)],
+        pulse_ids,
         [d.id for d in coordinator.devices_of_type(GIZMO_BATTERY)],
     )
 
     entry.runtime_data = TibberRuntimeData(coordinator=coordinator, live=live)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
+
+
+def _any_enabled(entities: list[er.RegistryEntry], prefix: str) -> bool:
+    """Whether a device has an enabled entity, or none registered yet (new install)."""
+    mine = [e for e in entities if e.unique_id.startswith(prefix)]
+    return not mine or any(not e.disabled for e in mine)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: TibberConfigEntry) -> bool:

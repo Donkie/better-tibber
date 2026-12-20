@@ -40,6 +40,22 @@ class TestSetupAndUnload:
         assert setup_integration.runtime_data.coordinator is not None
         assert setup_integration.runtime_data.live is not None
 
+    async def test_pulse_feed_skipped_when_entities_disabled(
+        self, hass, setup_integration
+    ):
+        """#19: no liveMeasurement subscription once all Pulse entities are off."""
+        live = setup_integration.runtime_data.live  # mocked; reused on reload
+        assert live.start.call_args.args[0] == ["pulse-1"]
+        reg = er.async_get(hass)
+        for e in er.async_entries_for_config_entry(reg, setup_integration.entry_id):
+            if e.unique_id.startswith(f"{setup_integration.entry_id}_pulse-1_"):
+                reg.async_update_entity(
+                    e.entity_id, disabled_by=er.RegistryEntryDisabler.USER
+                )
+        await hass.config_entries.async_reload(setup_integration.entry_id)
+        await hass.async_block_till_done()
+        assert live.start.call_args.args[0] == []
+
 
 class TestAuthFailureReauth:
     async def test_poll_auth_error_starts_reauth_flow(
